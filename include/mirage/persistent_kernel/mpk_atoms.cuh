@@ -269,7 +269,9 @@ __device__ __forceinline__ void st_wt_zero128(void *addr) {
     (defined(__HIP_PLATFORM_AMD__) || defined(MIRAGE_AMD_MI300))
   typedef unsigned int v4u32 __attribute__((ext_vector_type(4)));
   v4u32 zero = {0u, 0u, 0u, 0u};
-  asm volatile("global_store_dwordx4 %0, %1, off sc0 sc1"
+  // s_nop 1: a store wider than 8 bytes reads its data VGPRs after it
+  // issues; the compiler inserts no wait states after inline asm.
+  asm volatile("global_store_dwordx4 %0, %1, off sc0 sc1\n\ts_nop 1"
                :
                : "v"(addr), "v"(zero)
                : "memory");
@@ -293,7 +295,9 @@ __device__ __forceinline__ void st_wt_f32x4(void *addr, float4 val) {
   typedef unsigned int v4u32 __attribute__((ext_vector_type(4)));
   v4u32 v;
   __builtin_memcpy(&v, &val, 16);
-  asm volatile("global_store_dwordx4 %0, %1, off sc0 sc1"
+  // s_nop 1: a store wider than 8 bytes reads its data VGPRs after it
+  // issues; the compiler inserts no wait states after inline asm.
+  asm volatile("global_store_dwordx4 %0, %1, off sc0 sc1\n\ts_nop 1"
                :
                : "v"(addr), "v"(v)
                : "memory");

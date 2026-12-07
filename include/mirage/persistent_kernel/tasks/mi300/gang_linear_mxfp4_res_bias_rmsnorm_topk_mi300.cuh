@@ -1985,8 +1985,10 @@ oproj_barrier :
                                    (rop_par * MPK_ROP_XCDS + xcd_id) *
                                        MPK_ROP_AGG_INTS) +
                           rop_l * 32;
+        // s_nop 1: a store wider than 8 bytes reads its data VGPRs after it
+        // issues; the compiler inserts no wait states after inline asm.
         asm volatile("global_store_dwordx4 %0, %1, off sc0 sc1\n"
-                     "global_store_dwordx4 %0, %2, off offset:16 sc0 sc1" ::"v"(
+                     "global_store_dwordx4 %0, %2, off offset:16 sc0 sc1\n\ts_nop 1" ::"v"(
                          dst),
                      "v"(lo), "v"(hi)
                      : "memory");

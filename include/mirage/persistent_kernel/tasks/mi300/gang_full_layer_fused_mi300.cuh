@@ -2435,7 +2435,9 @@ __device__ __noinline__ void
     char *const dp_rst = reinterpret_cast<char *>(output_ptrs[4]) +
                          static_cast<size_t>(xcd_id) * 1024 + tid * 16;
     dp_i32x4_t const dp_ones = {-1, -1, -1, -1};
-    asm volatile("global_store_dwordx4 %0, %1, off sc0 sc1"
+    // s_nop 1: a store wider than 8 bytes reads its data VGPRs after it
+    // issues; the compiler inserts no wait states after inline asm.
+    asm volatile("global_store_dwordx4 %0, %1, off sc0 sc1\n\ts_nop 1"
                  :
                  : "v"(dp_rst), "v"(dp_ones)
                  : "memory");
