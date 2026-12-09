@@ -145,8 +145,9 @@ __device__ __forceinline__ void gang_splitk_linear_res_kernel(
   int* d_done = done_counter_ptr + n_tile;
   __shared__ int is_last;
   if (threadIdx.x == 0) {
-    // XCD-local fence: ensure workspace writes visible to other workers on XCD
-    __builtin_amdgcn_fence(__ATOMIC_RELEASE, "workgroup");
+    // The other workers are separate workgroups, so workgroup scope is not
+    // enough here. There is no XCD scope, so use agent.
+    __builtin_amdgcn_fence(__ATOMIC_RELEASE, "agent");
     int old = atomicAdd(d_done, 1);
     is_last = (old == K_SPLITS - 1) ? 1 : 0;
   }
@@ -154,7 +155,7 @@ __device__ __forceinline__ void gang_splitk_linear_res_kernel(
 
   // Phase 3: Last split — add residual, convert to bf16, zero workspace
   if (is_last) {
-    __builtin_amdgcn_fence(__ATOMIC_ACQUIRE, "workgroup");
+    __builtin_amdgcn_fence(__ATOMIC_ACQUIRE, "agent");
 
     const bf16* res = residual_ptr
         ? reinterpret_cast<const bf16*>(__uniform_addr(

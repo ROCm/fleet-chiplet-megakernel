@@ -489,7 +489,15 @@ if __name__ == "__main__":
             splitk_done_counter = mpk.attach_input(
                 torch_tensor=splitk_dc_torch, name="splitk_done_counter",
             )
-            # gang_splitk reuses splitk_workspace and splitk_done_counter
+            # gang_splitk needs one dense block per XCD with its done counters
+            # right after it, so it gets its own workspace.
+            gang_splitk_ws_torch = torch.zeros(
+                (8, args.max_num_batched_tokens * (hidden_size // 8) + 256),
+                dtype=torch.float32, device="cuda",
+            )
+            gang_splitk_workspace = mpk.attach_input(
+                torch_tensor=gang_splitk_ws_torch, name="gang_splitk_workspace",
+            )
         mlp_out = mpk.new_tensor(
             dims=(args.max_num_batched_tokens, hidden_size),
             dtype=mi.bfloat16,
@@ -824,7 +832,7 @@ if __name__ == "__main__":
                     input=attn_out,
                     weight=w,
                     residual=x,
-                    workspace=splitk_workspace,
+                    workspace=gang_splitk_workspace,
                     output=attn_proj_out,
                     tile_n=GANG_TILE_N,
                     output_stride=hidden_size,
@@ -1040,7 +1048,7 @@ if __name__ == "__main__":
                         input=silu_mul_out,
                         weight=w,
                         residual=x,
-                        workspace=splitk_workspace,
+                        workspace=gang_splitk_workspace,
                         output=mlp_out,
                         tile_n=GANG_TILE_N,
                         output_stride=hidden_size,
