@@ -51,9 +51,10 @@ __device__ __forceinline__ void
   // Safe offset: use last 256 bytes of the dynamic shared memory
   constexpr int RED_OFFSET = 56 * 1024; // within 57KB dynamic smem
   float *red = (float *)(smem + RED_OFFSET);
-  int warp_id = threadIdx.x >> 5;
-  int lane_id = threadIdx.x & 31;
-  int num_warps = blockDim.x >> 5;
+  // Waves are 64 wide and the shuffle above already reduced all 64 lanes.
+  int warp_id = threadIdx.x >> 6;
+  int lane_id = threadIdx.x & 63;
+  int num_warps = blockDim.x >> 6;
 
   if (lane_id == 0) {
     red[warp_id] = local_sum;
