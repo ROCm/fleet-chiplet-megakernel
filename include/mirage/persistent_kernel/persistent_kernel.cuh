@@ -1121,6 +1121,15 @@ __device__ __forceinline__ void execute_worker(RuntimeConfig config,
 #endif
       _execute_task(task_desc, config);
     }
+#if defined(MPK_ENABLE_GANG_TASKS) &&                                          \
+    (defined(__HIP_PLATFORM_AMD__) || defined(MIRAGE_AMD_MI300))
+    // K-split partials are atomics and the finalize zeroes with plain stores.
+    // s_barrier does not wait for them, so drain before the worker is counted.
+    if (task_desc->task_type == TASK_GANG_KSPLIT_GEMM_MI300 ||
+        task_desc->task_type == TASK_GANG_KSPLIT_FINALIZE_MI300) {
+      asm volatile("s_waitcnt vmcnt(0)" ::: "memory");
+    }
+#endif
     __syncthreads();
 
 #ifdef MPK_ENABLE_DEVICE_TASK_ACCUM
