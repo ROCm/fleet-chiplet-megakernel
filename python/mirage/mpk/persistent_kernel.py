@@ -1542,7 +1542,10 @@ class PersistentKernel:
         tb_graph.new_input(input, (-1, -1, -1), 1, True)        # input_ptrs[0]
         tb_graph.new_input(weight, (0, -1, -1), 1, True)        # input_ptrs[1]
         tb_graph.new_input(residual, (1, -1, -1), 1, True)      # input_ptrs[2]
-        tb_graph.new_input(workspace, (1, -1, -1), 1, True)     # input_ptrs[3] float32 workspace
+        # One dense [batch, chunk_n] block per XCD, then its done counters.
+        assert workspace.num_dims == 2 and workspace.dim(0) == 8
+        assert workspace.dim(1) >= batch_size * chunk_n + n_tiles_per_xcd
+        tb_graph.new_input(workspace, (0, -1, -1), 1, True)     # input_ptrs[3] float32 workspace
         tb_graph.new_input(output, (1, -1, -1), -1, True)       # output_ptrs[0]
         self.kn_graph.customized([input, weight, residual, workspace, output], tb_graph)
         self.kn_graph.register_task(

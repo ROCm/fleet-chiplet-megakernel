@@ -140,13 +140,18 @@ __device__ __forceinline__ void gang_splitk_linear_res_kernel(
     }
   }
 
-  // Phase 2: XCD-local done counter (no GPU-scope fence needed!)
-  // All workers on same XCD share L2 — atomics are naturally coherent.
+  // Phase 2: XCD-local done counter
   int* d_done = done_counter_ptr + n_tile;
   __shared__ int is_last;
+  // The release fence below only covers thread 0's wavefront, and
+  // __syncthreads() does not wait for global atomics, so every wavefront
+  // drains its Phase 1 atomics before the barrier.
+  asm volatile("s_waitcnt vmcnt(0)" ::: "memory");
+  __syncthreads();
   if (threadIdx.x == 0) {
-    // XCD-local fence: ensure workspace writes visible to other workers on XCD
-    __builtin_amdgcn_fence(__ATOMIC_RELEASE, "workgroup");
+    // The other workers are separate workgroups, so workgroup scope is not
+    // enough here. There is no XCD scope, so use agent.
+    __builtin_amdgcn_fence(__ATOMIC_RELEASE, "agent");
     int old = atomicAdd(d_done, 1);
     is_last = (old == K_SPLITS - 1) ? 1 : 0;
   }
@@ -154,7 +159,7 @@ __device__ __forceinline__ void gang_splitk_linear_res_kernel(
 
   // Phase 3: Last split — add residual, convert to bf16, zero workspace
   if (is_last) {
-    __builtin_amdgcn_fence(__ATOMIC_ACQUIRE, "workgroup");
+    __builtin_amdgcn_fence(__ATOMIC_ACQUIRE, "agent");
 
     const bf16* res = residual_ptr
         ? reinterpret_cast<const bf16*>(__uniform_addr(
