@@ -642,8 +642,10 @@ int TaskRegister::register_gang_ksplit_gemm_mi300_task(
   code.e("    $,", tile_n);
   code.e("    $,", ws_stride);
   code.e("    $,", n_tiles);
+  // n_tile_start is the K-split index and the worker loop passes
+  // tile_idx = n_tile_start + t, so the N-tile is tile_idx - n_tile_start.
   code.e("    (int)task_desc->task_metadata.n_tile_start,");
-  code.e("    tile_idx);");
+  code.e("    tile_idx - (int)task_desc->task_metadata.n_tile_start);");
   return register_task_variant(TASK_GANG_KSPLIT_GEMM_MI300, code.to_string());
 }
 
@@ -677,8 +679,12 @@ int TaskRegister::register_gang_ksplit_finalize_mi300_task(
   code.e("    $,", o_stride);
   code.e("    $,", o_stride);
   code.e("    $,", n_cols_per_xcd);
-  code.e("    (int)task_desc->task_metadata.n_tile_start,");
-  code.e("    tile_idx);");
+  // n_tile_start = bid.x * finalize_tiles: the XCD is n_tile_start /
+  // finalize_tiles and the local tile is tile_idx - n_tile_start.
+  code.e("    ((int)task_desc->task_metadata.n_tile_start / $) * $,",
+         finalize_tiles,
+         n_cols_per_xcd);
+  code.e("    tile_idx - (int)task_desc->task_metadata.n_tile_start);");
   return register_task_variant(TASK_GANG_KSPLIT_FINALIZE_MI300, code.to_string());
 }
 
